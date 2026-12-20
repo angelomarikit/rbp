@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { EventCoverMedia } from '../../components/events/EventCoverMedia.tsx'
 import { EVENT_TESTIMONIAL_FALLBACKS } from '../../lib/eventTestimonials.ts'
+import { eventKindSavedMessage, type EventKind } from '../../lib/eventKinds.ts'
 import { supabase } from '../../lib/supabase.ts'
-import { publicMediaUrl } from '../../lib/media.ts'
 import { Card, MediaField, Notice, PrimaryButton, QuietButton, TextArea, TextField } from './ui.tsx'
 
 type EventRow = {
@@ -12,7 +13,7 @@ type EventRow = {
   image_path: string
   event_date: string
   location: string
-  kind: 'featured' | 'upcoming'
+  kind: EventKind
   published: boolean
 }
 
@@ -52,7 +53,7 @@ export function EventsAdmin() {
       event_date: row.event_date ?? '',
       location: row.location ?? '',
       body: Array.isArray(row.body) ? (row.body as string[]).join('\n\n') : '',
-      kind: row.kind as 'featured' | 'upcoming',
+      kind: row.kind as EventKind,
     })))
     setTestimonials((testimonyRows.data ?? []) as Testimonial[])
     setShots((shotRows.data ?? []) as Shot[])
@@ -92,7 +93,7 @@ export function EventsAdmin() {
     if (result.error) setError(result.error.message)
     else {
       setDraft(blank)
-      setOk(draft.kind === 'featured' ? 'Featured event saved. It also appears on the homepage.' : 'Upcoming event saved.')
+      setOk(eventKindSavedMessage(draft.kind))
       await load()
     }
   }
@@ -154,6 +155,7 @@ export function EventsAdmin() {
 
   const featured = events.filter((event) => event.kind === 'featured')
   const upcoming = events.filter((event) => event.kind === 'upcoming')
+  const previews = events.filter((event) => event.kind === 'preview')
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -174,6 +176,13 @@ export function EventsAdmin() {
       <Notice error={error} ok={ok} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div id="list" className="scroll-mt-4 space-y-5">
+          <EventGroup
+            title="Pre-event promos"
+            hint="Photo or video teasers before the date. Shown at the top of the Events page — not on the homepage."
+            rows={previews}
+            onEdit={setDraft}
+            onRemove={async (id) => { await supabase?.from('events').delete().eq('id', id); await load() }}
+          />
           <EventGroup title="On the homepage" hint="These are the featured events." rows={featured} onEdit={setDraft} onRemove={async (id) => { await supabase?.from('events').delete().eq('id', id); await load() }} />
           <EventGroup title="Coming up" hint="Each card opens a detail page." rows={upcoming} onEdit={setDraft} onRemove={async (id) => { await supabase?.from('events').delete().eq('id', id); await load() }} />
           <Card id="quotes" className="scroll-mt-4 space-y-4">
@@ -244,19 +253,34 @@ export function EventsAdmin() {
               <TextField label="Title" hint="Example: Philippine Tattoo Expo 2025" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
               <TextField label="Date" hint="Example: May 16–18, 2025" value={draft.event_date} onChange={(event) => setDraft({ ...draft, event_date: event.target.value })} />
               <TextField label="Place" value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <button type="button" onClick={() => setDraft({ ...draft, kind: 'preview' })} className={`rounded-xl border px-3 py-2 text-left text-sm ${draft.kind === 'preview' ? 'border-[#FF7900] bg-[#2a1608]' : 'border-[#333]'}`}>
+                  <span className="block font-medium">Pre-event promo</span>
+                  <span className="text-xs text-[#9a9a9a]">Teaser before the date</span>
+                </button>
                 <button type="button" onClick={() => setDraft({ ...draft, kind: 'featured' })} className={`rounded-xl border px-3 py-2 text-left text-sm ${draft.kind === 'featured' ? 'border-[#FF7900] bg-[#2a1608]' : 'border-[#333]'}`}>
                   <span className="block font-medium">Featured</span>
                   <span className="text-xs text-[#9a9a9a]">Homepage too</span>
                 </button>
                 <button type="button" onClick={() => setDraft({ ...draft, kind: 'upcoming' })} className={`rounded-xl border px-3 py-2 text-left text-sm ${draft.kind === 'upcoming' ? 'border-[#FF7900] bg-[#2a1608]' : 'border-[#333]'}`}>
                   <span className="block font-medium">Upcoming</span>
-                  <span className="text-xs text-[#9a9a9a]">Detail page</span>
+                  <span className="text-xs text-[#9a9a9a]">Event cards</span>
                 </button>
               </div>
               <TextArea label="Short summary" value={draft.summary} onChange={(event) => setDraft({ ...draft, summary: event.target.value })} />
               <TextArea label="Full story" hint="Leave a blank line between paragraphs." value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
-              <MediaField label="Cover photo" hint="Wide photo, about 1600×900." folder="events" accept="image/jpeg,image/png,image/webp" value={draft.image_path} onChange={(path) => setDraft({ ...draft, image_path: path })} />
+              <MediaField
+                label="Cover image or video"
+                hint={
+                  draft.kind === 'preview'
+                    ? 'Promo before the scheduled date — MP4 or photo, about 1600×900. Full story is optional.'
+                    : 'Wide JPG, PNG, WebP, or MP4 — about 1600×900.'
+                }
+                folder="events"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                value={draft.image_path}
+                onChange={(path) => setDraft({ ...draft, image_path: path })}
+              />
               <div className="flex gap-2">
                 <PrimaryButton type="submit">{draft.id ? 'Update event' : 'Add event'}</PrimaryButton>
                 {draft.id && <QuietButton type="button" onClick={() => setDraft(blank)}>Cancel</QuietButton>}
@@ -264,10 +288,17 @@ export function EventsAdmin() {
             </form>
           </Card>
           <Card id="backdrop" className="scroll-mt-4">
-            <h2 className="text-base font-semibold">Big photo at the top</h2>
-            <p className="mt-1 text-sm text-[#9a9a9a]">Wide, about 1600×900. This sits behind the Events title.</p>
+            <h2 className="text-base font-semibold">Big background at the top</h2>
+            <p className="mt-1 text-sm text-[#9a9a9a]">Wide photo or MP4, about 1600×900. This sits behind the Events title.</p>
             <div className="mt-3">
-              <MediaField label="Background" hint="JPG, PNG, or WebP." folder="events" accept="image/jpeg,image/png,image/webp" value={hero} onChange={(path) => void saveHero(path)} />
+              <MediaField
+                label="Background"
+                hint="JPG, PNG, WebP, or MP4."
+                folder="events"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                value={hero}
+                onChange={(path) => void saveHero(path)}
+              />
             </div>
           </Card>
           {shots.length > 0 && (
@@ -302,7 +333,9 @@ function EventGroup({
       {rows.map((event) => (
         <article key={event.id} className="flex gap-3 rounded-xl border border-[#2a2a2a] bg-[#161616] p-3">
           <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#0c0c0c]">
-            {event.image_path && <img src={publicMediaUrl(event.image_path)} alt="" className="h-full w-full object-cover" />}
+            {event.image_path && (
+              <EventCoverMedia pathOrUrl={event.image_path} alt="" className="h-full w-full object-cover" />
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{event.title}</p>

@@ -9,6 +9,7 @@ import { FEATURED_EVENTS } from '../data/events.ts'
 import { asset } from '../lib/assets.ts'
 import { heroUsesVideo, resolveHeroMedia } from '../lib/heroMedia.ts'
 import { publicMediaUrl } from '../lib/media.ts'
+import { EventCoverMedia } from '../components/events/EventCoverMedia.tsx'
 import { ClientResultsGallery } from '../components/showcase/ClientResultsGallery.tsx'
 import { clientResultImageUrls, clientResultFallbackUrls } from '../lib/clientShowcase.ts'
 import { supabase } from '../lib/supabase.ts'
@@ -187,7 +188,7 @@ export function HomePage() {
               to={`/events/${event.slug}`}
               className="overflow-hidden rounded-rbp border border-rbp-border bg-black transition hover:border-rbp-accent hover:shadow-[0_0_16px_rgba(255,122,0,0.28)]"
             >
-              <img src={event.image} alt={event.title} className="h-[200px] w-full object-cover" />
+              <EventCoverMedia pathOrUrl={event.image} alt={event.title} className="h-[200px] w-full object-cover" />
               <div className="p-4">
                 <p className="text-[16px] font-bold leading-tight text-white">{event.title}</p>
                 <p className="mt-2 flex items-center gap-1 text-[12px] text-white/80">

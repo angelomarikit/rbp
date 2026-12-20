@@ -7,7 +7,8 @@ import { IconCalendar, IconCalendarLight, IconPin } from '../components/ui/Icons
 import { LoadingScreen } from '../components/ui/LoadingScreen.tsx'
 import { rbpPanel } from '../components/ui/panels.ts'
 import { getEventBySlug } from '../data/events.ts'
-import { publicMediaUrl } from '../lib/media.ts'
+import { EventCoverMedia } from '../components/events/EventCoverMedia.tsx'
+import { isVideoStoragePath, publicMediaUrl } from '../lib/media.ts'
 import { supabase } from '../lib/supabase.ts'
 
 type EventView = {
@@ -44,7 +45,12 @@ export function EventDetailPage() {
   const [ready, setReady] = useState(false)
   usePageSeo(
     event
-      ? { title: event.title, description: event.body[0], image: event.image ? publicMediaUrl(event.image) : '' }
+      ? {
+          title: event.title,
+          description: event.body[0],
+          image:
+            event.image && !isVideoStoragePath(event.image) ? publicMediaUrl(event.image) : '',
+        }
       : ready
         ? { title: 'Event not found', noindex: true }
         : null,
@@ -128,9 +134,10 @@ export function EventDetailPage() {
         </div>
 
         {event.image ? (
-          <img
-            src={publicMediaUrl(event.image)}
+          <EventCoverMedia
+            pathOrUrl={event.image}
             alt=""
+            controls
             className="mt-8 h-[280px] w-full rounded-rbp border border-rbp-border object-cover sm:h-[420px]"
           />
         ) : null}
@@ -164,7 +171,9 @@ export function EventDetailPage() {
                 to={`/events/${item.slug}`}
                 className="overflow-hidden rounded-rbp border border-rbp-border bg-black transition hover:-translate-y-1 hover:border-rbp-accent"
               >
-                {item.image ? <img src={publicMediaUrl(item.image)} alt="" className="h-[180px] w-full object-cover" /> : null}
+                {item.image ? (
+                  <EventCoverMedia pathOrUrl={item.image} alt="" className="h-[180px] w-full object-cover" />
+                ) : null}
                 <div className="px-4 py-4">
                   <p className="text-[16px] font-bold text-white">{item.title}</p>
                   <p className="mt-2 text-[13px] text-white/60">{item.date}</p>

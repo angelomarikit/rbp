@@ -5,6 +5,8 @@ import { GothicHeading } from '../components/ui/GothicHeading.tsx'
 import { IconCalendar, IconCalendarLight, IconPin } from '../components/ui/Icons.tsx'
 import { FEATURED_EVENTS, UPCOMING_EVENTS, type EventCard } from '../data/events.ts'
 import { asset } from '../lib/assets.ts'
+import { EventCoverMedia } from '../components/events/EventCoverMedia.tsx'
+import { EventPromoStrip } from '../components/events/EventPromoStrip.tsx'
 import { ClientResultsGallery } from '../components/showcase/ClientResultsGallery.tsx'
 import { clientResultFallbackUrls, clientResultImageUrls } from '../lib/clientShowcase.ts'
 import { publicMediaUrl } from '../lib/media.ts'
@@ -13,6 +15,7 @@ import { supabase } from '../lib/supabase.ts'
 
 export function EventsPage() {
   const [heroImage, setHeroImage] = useState(asset('events/events-hero.jpg'))
+  const [previews, setPreviews] = useState<EventCard[]>([])
   const [featured, setFeatured] = useState(FEATURED_EVENTS)
   const [upcoming, setUpcoming] = useState(UPCOMING_EVENTS)
   const [shots, setShots] = useState(clientResultFallbackUrls)
@@ -25,25 +28,32 @@ export function EventsPage() {
     }
     void Promise.all([
       supabase.from('content_sections').select('media_path').eq('page', 'events').eq('section_key', 'hero').maybeSingle(),
-      supabase.from('events').select('slug, title, summary, image_path, event_date, location, kind').eq('published', true).order('sort_order'),
+      supabase.from('events').select('slug, title, summary, body, image_path, event_date, location, kind').eq('published', true).order('sort_order'),
       supabase.from('showcase_items').select('storage_path, placement').eq('published', true).in('placement', ['home', 'both']).order('sort_order'),
       supabase.from('testimonials').select('id, customer_name, quote, image_path, rating').eq('published', true).order('sort_order'),
     ]).then(([hero, events, showcase, testimony]) => {
       if (hero.data?.media_path) setHeroImage(publicMediaUrl(hero.data.media_path))
       if (events.data?.length) {
-        const rows = events.data.map((row) => ({
-          slug: row.slug as string,
-          title: row.title as string,
-          summary: (row.summary as string) || '',
-          image: publicMediaUrl(row.image_path as string),
-          date: (row.event_date as string) || '',
-          location: (row.location as string) || '',
-          kind: row.kind as string,
-          verified: false,
-          body: [] as string[],
-        }))
+        const rows = events.data.map((row) => {
+          const body = Array.isArray(row.body)
+            ? (row.body as string[]).filter((part) => typeof part === 'string' && part.trim())
+            : []
+          return {
+            slug: row.slug as string,
+            title: row.title as string,
+            summary: (row.summary as string) || '',
+            image: publicMediaUrl(row.image_path as string),
+            date: (row.event_date as string) || '',
+            location: (row.location as string) || '',
+            kind: row.kind as string,
+            verified: false,
+            body,
+          }
+        })
+        const previewRows: EventCard[] = rows.filter((row) => row.kind === 'preview')
         const featuredRows: EventCard[] = rows.filter((row) => row.kind === 'featured')
         const upcomingRows: EventCard[] = rows.filter((row) => row.kind === 'upcoming')
+        setPreviews(previewRows)
         if (featuredRows.length) setFeatured(featuredRows)
         if (upcomingRows.length) setUpcoming(upcomingRows)
       }
@@ -62,9 +72,9 @@ export function EventsPage() {
   return (
     <div className="w-full bg-black">
       <section className="relative min-h-[420px] w-full overflow-hidden lg:min-h-[520px]">
-        <img
-          src={heroImage}
-          alt="Romell Body Piercing expo booth"
+        <EventCoverMedia
+          pathOrUrl={heroImage}
+          alt=""
           className="absolute inset-0 h-full w-full object-cover object-[72%_center]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-black/10" />
@@ -90,6 +100,8 @@ export function EventsPage() {
         <div className="header-glow absolute bottom-0 left-0" />
       </section>
 
+      <EventPromoStrip items={previews} />
+
       <section className="px-6 py-16 sm:px-8 lg:px-12 lg:py-24">
         <div className="mb-12 flex items-center justify-center gap-5">
           <span className="h-px w-16 bg-gradient-to-r from-transparent to-rbp-accent sm:w-24" />
@@ -103,7 +115,11 @@ export function EventsPage() {
               to={`/events/${ev.slug}`}
               className="group block overflow-hidden rounded-rbp border border-rbp-border bg-black transition duration-300 hover:-translate-y-1 hover:border-rbp-accent hover:shadow-[0_12px_32px_rgba(255,121,0,0.18)]"
             >
-              <img src={ev.image.startsWith('/') || ev.image.startsWith('http') ? ev.image : asset(ev.image)} alt="" className="h-[220px] w-full object-cover sm:h-[260px]" />
+              <EventCoverMedia
+                pathOrUrl={ev.image.startsWith('/') || ev.image.startsWith('http') ? ev.image : asset(ev.image)}
+                alt=""
+                className="h-[220px] w-full object-cover sm:h-[260px]"
+              />
               <div className="px-5 py-5">
                 <p className="text-[18px] font-bold leading-snug text-white group-hover:text-rbp-accent">{ev.title}</p>
                 <p className="mt-3 flex items-center gap-2 text-[13px] text-white/70">
@@ -130,7 +146,11 @@ export function EventsPage() {
                 className="group overflow-hidden rounded-rbp border border-rbp-border bg-black transition duration-300 hover:-translate-y-1 hover:border-rbp-accent hover:shadow-[0_12px_32px_rgba(255,121,0,0.18)]"
               >
                 <div className="relative">
-                  <img src={u.image.startsWith('/') || u.image.startsWith('http') ? u.image : asset(u.image)} alt="" className="h-[200px] w-full object-cover" />
+                  <EventCoverMedia
+                    pathOrUrl={u.image.startsWith('/') || u.image.startsWith('http') ? u.image : asset(u.image)}
+                    alt=""
+                    className="h-[200px] w-full object-cover"
+                  />
                   <span className="absolute left-3 top-3 rounded-full bg-rbp-accent px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-black">
                     Upcoming
                   </span>
