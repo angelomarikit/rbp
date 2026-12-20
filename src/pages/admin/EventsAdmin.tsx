@@ -96,6 +96,19 @@ export function EventsAdmin() {
     }
   }
 
+  const removeTestimonial = async (item: Testimonial) => {
+    if (!supabase) return
+    if (!window.confirm(`Delete the quote from ${item.customer_name}? This cannot be undone.`)) return
+    setOk(null)
+    const { error: deleteError } = await supabase.from('testimonials').delete().eq('id', item.id)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setError(null)
+      setOk('Quote deleted.')
+      await load()
+    }
+  }
+
   const saveQuote = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!supabase || !quote.customer_name || !quote.quote) return
@@ -132,7 +145,7 @@ export function EventsAdmin() {
           ['list', '1. Events'],
           ['editor', '2. Write one'],
           ['backdrop', '3. Page photo'],
-          ['quotes', '4. Client quotes'],
+          ['quotes', '4. What clients say'],
         ].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="rounded-full border border-[#333] bg-[#161616] px-3 py-1.5 text-sm hover:border-[#FF7900]">{label}</a>
         ))}
@@ -143,16 +156,33 @@ export function EventsAdmin() {
           <EventGroup title="On the homepage" hint="These are the featured events." rows={featured} onEdit={setDraft} onRemove={async (id) => { await supabase?.from('events').delete().eq('id', id); await load() }} />
           <EventGroup title="Coming up" hint="Each card opens a detail page." rows={upcoming} onEdit={setDraft} onRemove={async (id) => { await supabase?.from('events').delete().eq('id', id); await load() }} />
           <Card id="quotes" className="scroll-mt-4 space-y-4">
-            <h2 className="text-base font-semibold">What clients say</h2>
+            <div>
+              <h2 className="text-base font-semibold">What Our Clients Say</h2>
+              <p className="mt-1 text-sm text-[#9a9a9a]">These appear on the Events page. Delete removes them from the public site.</p>
+            </div>
+            {testimonials.length === 0 && (
+              <p className="rounded-xl border border-dashed border-[#444] px-4 py-6 text-sm text-[#9a9a9a]">
+                No quotes yet. Add one below, or the site shows default placeholder quotes until you add real ones.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {testimonials.map((item) => (
                 <article key={item.id} className="rounded-xl border border-[#2a2a2a] bg-[#101010] p-3">
-                  <div className="flex items-center gap-3">
-                    {item.image_path && <img src={publicMediaUrl(item.image_path)} alt="" className="h-10 w-10 rounded-full object-cover" />}
-                    <p className="text-sm font-semibold">{item.customer_name}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {item.image_path && <img src={publicMediaUrl(item.image_path)} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />}
+                      <p className="text-sm font-semibold text-white">{item.customer_name}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-lg border border-[#5a3020] bg-[#1a1008] px-2.5 py-1 text-xs font-semibold text-[#ffb089] hover:border-[#FF7900] hover:text-white"
+                      onClick={() => void removeTestimonial(item)}
+                    >
+                      Delete
+                    </button>
                   </div>
-                  <p className="mt-2 line-clamp-3 text-sm text-[#b5b5b5]">{item.quote}</p>
-                  <button type="button" className="mt-2 text-xs text-[#ffb089]" onClick={async () => { await supabase?.from('testimonials').delete().eq('id', item.id); await load() }}>Remove</button>
+                  <p className="mt-2 text-sm leading-relaxed text-[#b5b5b5]">&ldquo;{item.quote}&rdquo;</p>
+                  <p className="mt-2 text-xs text-[#8d8d8d]">{item.rating} star{item.rating === 1 ? '' : 's'}</p>
                 </article>
               ))}
             </div>
