@@ -9,7 +9,8 @@ import { FEATURED_EVENTS } from '../data/events.ts'
 import { asset } from '../lib/assets.ts'
 import { heroUsesVideo, resolveHeroMedia } from '../lib/heroMedia.ts'
 import { publicMediaUrl } from '../lib/media.ts'
-import { clientResultImageUrls, clientResultFallbackUrls, displayClientResultSrc } from '../lib/clientShowcase.ts'
+import { ClientResultsGallery } from '../components/showcase/ClientResultsGallery.tsx'
+import { clientResultImageUrls, clientResultFallbackUrls } from '../lib/clientShowcase.ts'
 import { supabase } from '../lib/supabase.ts'
 
 const collections = [
@@ -174,16 +175,7 @@ export function HomePage() {
 
       <section className="border-y border-rbp-border/70 px-5 py-16 text-center sm:px-8 lg:px-10 lg:py-20">
         <GothicHeading className="mb-8 text-[2.2rem] text-rbp-accent">Client Results</GothicHeading>
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-3 sm:grid-cols-5">
-          {results.map((src) => (
-            <img
-              key={src}
-              src={displayClientResultSrc(src)}
-              alt="Client piercing result"
-              className="aspect-[3/4] w-full rounded-[10px] border border-rbp-border/60 object-cover"
-            />
-          ))}
-        </div>
+        <ClientResultsGallery images={results} />
       </section>
 
       <section className="px-5 py-16 text-center sm:px-8 lg:px-10 lg:py-20">

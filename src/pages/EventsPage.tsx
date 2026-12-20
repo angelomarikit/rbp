@@ -5,39 +5,29 @@ import { GothicHeading } from '../components/ui/GothicHeading.tsx'
 import { IconCalendar, IconCalendarLight, IconPin } from '../components/ui/Icons.tsx'
 import { FEATURED_EVENTS, UPCOMING_EVENTS, type EventCard } from '../data/events.ts'
 import { asset } from '../lib/assets.ts'
-import { clientResultFallbackUrls, clientResultImageUrls, displayClientResultSrc } from '../lib/clientShowcase.ts'
+import { ClientResultsGallery } from '../components/showcase/ClientResultsGallery.tsx'
+import { clientResultFallbackUrls, clientResultImageUrls } from '../lib/clientShowcase.ts'
 import { publicMediaUrl } from '../lib/media.ts'
+import { EVENT_TESTIMONIAL_FALLBACKS, type EventTestimonialView } from '../lib/eventTestimonials.ts'
 import { supabase } from '../lib/supabase.ts'
-
-const testimonials = [
-  {
-    quote: 'Super professional and clean process. The piercing healed really well!',
-    name: 'Bianca T.',
-  },
-  {
-    quote: "The best piercing experience I've had. Highly recommended for quality and safety.",
-    name: 'Mark R.',
-  },
-  {
-    quote: 'Amazing service and wide selection of jewelry. Will definitely come back!',
-    name: 'Camille S.',
-  },
-]
 
 export function EventsPage() {
   const [heroImage, setHeroImage] = useState(asset('events/events-hero.jpg'))
   const [featured, setFeatured] = useState(FEATURED_EVENTS)
   const [upcoming, setUpcoming] = useState(UPCOMING_EVENTS)
   const [shots, setShots] = useState(clientResultFallbackUrls)
-  const [quotes, setQuotes] = useState(testimonials.map((item) => ({ ...item, image: '' })))
+  const [quotes, setQuotes] = useState<EventTestimonialView[]>([])
 
   useEffect(() => {
-    if (!supabase) return
+    if (!supabase) {
+      setQuotes(EVENT_TESTIMONIAL_FALLBACKS.map((item) => ({ ...item, image: '' })))
+      return
+    }
     void Promise.all([
       supabase.from('content_sections').select('media_path').eq('page', 'events').eq('section_key', 'hero').maybeSingle(),
       supabase.from('events').select('slug, title, summary, image_path, event_date, location, kind').eq('published', true).order('sort_order'),
       supabase.from('showcase_items').select('storage_path, placement').eq('published', true).in('placement', ['home', 'both']).order('sort_order'),
-      supabase.from('testimonials').select('customer_name, quote, image_path').eq('published', true).order('sort_order'),
+      supabase.from('testimonials').select('id, customer_name, quote, image_path, rating').eq('published', true).order('sort_order'),
     ]).then(([hero, events, showcase, testimony]) => {
       if (hero.data?.media_path) setHeroImage(publicMediaUrl(hero.data.media_path))
       if (events.data?.length) {
@@ -58,13 +48,14 @@ export function EventsPage() {
         if (upcomingRows.length) setUpcoming(upcomingRows)
       }
       setShots(clientResultImageUrls(showcase.data as { storage_path: string; placement: string }[] | null))
-      if (testimony.data?.length) {
-        setQuotes(testimony.data.map((row) => ({
-          name: row.customer_name as string,
-          quote: row.quote as string,
-          image: publicMediaUrl(row.image_path as string),
-        })))
-      }
+      const published = (testimony.data ?? []).map((row) => ({
+        id: row.id as string,
+        name: row.customer_name as string,
+        quote: row.quote as string,
+        image: publicMediaUrl(row.image_path as string),
+        rating: row.rating as number,
+      }))
+      setQuotes(published)
     })
   }, [])
 
@@ -165,23 +156,14 @@ export function EventsPage() {
         className="border-y border-rbp-border/70 px-5 py-16 text-center sm:px-8 lg:px-10 lg:py-20"
       >
         <GothicHeading className="mb-8 text-[2.2rem] text-rbp-accent">Client Showcase</GothicHeading>
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-3 sm:grid-cols-5">
-          {shots.map((src) => (
-            <img
-              key={src}
-              src={displayClientResultSrc(src)}
-              alt="Client piercing result"
-              className="aspect-[3/4] w-full rounded-[10px] border border-rbp-border/60 object-cover"
-            />
-          ))}
-        </div>
+        <ClientResultsGallery images={shots} />
       </section>
 
       <section className="border-t border-rbp-border/60 px-6 py-16 lg:px-12 lg:py-24">
         <GothicHeading className="text-center text-[2.6rem] leading-none sm:text-[3.2rem]">What Our Clients Say</GothicHeading>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {quotes.map((t) => (
-            <article key={t.name} className="rounded-rbp border border-rbp-border bg-black px-6 py-7 text-[15px] leading-relaxed">
+            <article key={t.id ?? `${t.name}-${t.quote}`} className="rounded-rbp border border-rbp-border bg-black px-6 py-7 text-[15px] leading-relaxed">
               {t.image && <img src={t.image} alt="" className="mb-4 h-16 w-16 rounded-full object-cover" />}
               <p className="font-secondary text-white/90">&ldquo;{t.quote}&rdquo;</p>
               <p className="mt-5 tracking-widest text-rbp-accent">★★★★★</p>

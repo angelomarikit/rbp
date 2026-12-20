@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { EVENT_TESTIMONIAL_FALLBACKS } from '../../lib/eventTestimonials.ts'
 import { supabase } from '../../lib/supabase.ts'
 import { publicMediaUrl } from '../../lib/media.ts'
 import { Card, MediaField, Notice, PrimaryButton, QuietButton, TextArea, TextField } from './ui.tsx'
@@ -96,9 +97,29 @@ export function EventsAdmin() {
     }
   }
 
+  const addDefaultQuotes = async () => {
+    if (!supabase) return
+    setError(null)
+    setOk(null)
+    const rows = EVENT_TESTIMONIAL_FALLBACKS.map((item, index) => ({
+      customer_name: item.name,
+      quote: item.quote,
+      rating: 5,
+      published: true,
+      sort_order: index + 1,
+    }))
+    const { error: insertError } = await supabase.from('testimonials').insert(rows)
+    if (insertError) setError(insertError.message)
+    else {
+      setOk('Default quotes added. You can delete any of them below.')
+      await load()
+    }
+  }
+
   const removeTestimonial = async (item: Testimonial) => {
     if (!supabase) return
-    if (!window.confirm(`Delete the quote from ${item.customer_name}? This cannot be undone.`)) return
+    const preview = item.quote.length > 80 ? `${item.quote.slice(0, 80)}…` : item.quote
+    if (!window.confirm(`Delete this feedback?\n\n"${preview}"\n— ${item.customer_name}\n\nThis cannot be undone.`)) return
     setOk(null)
     const { error: deleteError } = await supabase.from('testimonials').delete().eq('id', item.id)
     if (deleteError) setError(deleteError.message)
@@ -161,31 +182,47 @@ export function EventsAdmin() {
               <p className="mt-1 text-sm text-[#9a9a9a]">These appear on the Events page. Delete removes them from the public site.</p>
             </div>
             {testimonials.length === 0 && (
-              <p className="rounded-xl border border-dashed border-[#444] px-4 py-6 text-sm text-[#9a9a9a]">
-                No quotes yet. Add one below, or the site shows default placeholder quotes until you add real ones.
-              </p>
+              <div className="space-y-3 rounded-xl border border-dashed border-[#444] px-4 py-6">
+                <p className="text-sm text-[#9a9a9a]">
+                  No quotes saved yet. The three default lines from the site are listed below — add them to the database so you can delete one at a time, or type new quotes in the form.
+                </p>
+                <ul className="space-y-2 text-sm text-[#b5b5b5]">
+                  {EVENT_TESTIMONIAL_FALLBACKS.map((item) => (
+                    <li key={item.name}>
+                      <span className="text-white">{item.name}</span> — &ldquo;{item.quote}&rdquo;
+                    </li>
+                  ))}
+                </ul>
+                <PrimaryButton type="button" onClick={() => void addDefaultQuotes()}>
+                  Add these three quotes
+                </PrimaryButton>
+              </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {testimonials.map((item) => (
-                <article key={item.id} className="rounded-xl border border-[#2a2a2a] bg-[#101010] p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {item.image_path && <img src={publicMediaUrl(item.image_path)} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />}
-                      <p className="text-sm font-semibold text-white">{item.customer_name}</p>
+            <ul className="divide-y divide-[#2a2a2a] rounded-xl border border-[#2a2a2a] bg-[#101010]">
+              {testimonials.map((item, index) => (
+                <li key={item.id} className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#ffb067]">
+                        Feedback {index + 1} · {item.customer_name}
+                      </p>
+                      <p className="mt-2 text-[15px] leading-relaxed text-white">&ldquo;{item.quote}&rdquo;</p>
+                      <p className="mt-2 text-xs text-[#8d8d8d]">
+                        {item.rating} star{item.rating === 1 ? '' : 's'}
+                        {item.image_path ? ' · Photo attached' : ''}
+                      </p>
                     </div>
                     <button
                       type="button"
-                      className="shrink-0 rounded-lg border border-[#5a3020] bg-[#1a1008] px-2.5 py-1 text-xs font-semibold text-[#ffb089] hover:border-[#FF7900] hover:text-white"
+                      className="shrink-0 rounded-lg border border-[#5a3020] bg-[#1a1008] px-3 py-1.5 text-xs font-semibold text-[#ffb089] hover:border-[#FF7900] hover:text-white"
                       onClick={() => void removeTestimonial(item)}
                     >
                       Delete
                     </button>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-[#b5b5b5]">&ldquo;{item.quote}&rdquo;</p>
-                  <p className="mt-2 text-xs text-[#8d8d8d]">{item.rating} star{item.rating === 1 ? '' : 's'}</p>
-                </article>
+                </li>
               ))}
-            </div>
+            </ul>
             <form className="space-y-3 rounded-xl border border-dashed border-[#444] p-3" onSubmit={saveQuote}>
               <p className="text-sm font-medium">Add a quote</p>
               <TextField label="Customer name" value={quote.customer_name} onChange={(event) => setQuote({ ...quote, customer_name: event.target.value })} />
